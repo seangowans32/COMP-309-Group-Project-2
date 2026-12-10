@@ -1,18 +1,19 @@
-
 from pathlib import Path
 import json
+import pickle
 
-import joblib
 import pandas as pd
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, send_from_directory
 
 app = Flask(__name__)
 
 
 ROOT = Path(__file__).resolve().parents[1]
+FRONTEND = ROOT / "frontend"
 
 
-model = joblib.load(ROOT / "models" / "hotspot_model.joblib")
+with open(ROOT / "models" / "hotspot_model.pkl", "rb") as f:
+    model = pickle.load(f)
 
 
 with open(ROOT / "models" / "hotspot_model.json", encoding="utf-8") as file:
@@ -23,6 +24,11 @@ data = pd.read_csv(ROOT / "data" / "features_lookup.csv")
 
 FEATURES = config["features"]
 THRESHOLD = config["threshold"]
+
+
+@app.route("/", methods=["GET"])
+def index():
+    return send_from_directory(FRONTEND, "index.html")
 
 
 @app.route("/health", methods=["GET"])
@@ -48,7 +54,6 @@ def predict():
             "error": "neighbourhood and forecast_month must be strings"
         }), 400
 
-  
     match = data[
         (data["neighbourhood"] == neighbourhood) &
         (data["forecast_month"] == forecast_month)
@@ -60,7 +65,6 @@ def predict():
         }), 404
 
     row = match.iloc[[0]]
-
 
     probability = float(model.predict_proba(row[FEATURES])[0][1])
     is_hotspot = probability >= THRESHOLD
@@ -98,6 +102,7 @@ def get_months():
         "count": len(months),
         "months": months
     })
+
 
 if __name__ == "__main__":
     app.run(debug=True)
