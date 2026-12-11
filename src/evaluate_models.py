@@ -28,10 +28,8 @@ from __future__ import annotations
 import argparse
 import json
 import time
-import urllib.request
+import pickle
 from pathlib import Path
-
-import joblib
 
 import matplotlib
 
@@ -54,6 +52,7 @@ from sklearn.metrics import (
 )
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.tree import DecisionTreeClassifier
 
 RANDOM_STATE = 42
 TARGET = "hotspot_next_month"
@@ -77,8 +76,6 @@ EXTRA_FEATURES = [
 ]
 ALL_FEATURES = COUNT_FEATURES + RELATIVE_FEATURES + EXTRA_FEATURES
 LEAKAGE_COLUMNS = {"hotspot_next_month", "next_month_theft_count", "next_month_cutoff"}
-RAW_URL = "https://raw.githubusercontent.com/seangowans32/COMP-309-Group-Project-2/main/data/{name}"
-
 # Shortlist width is part of the locked rule above.
 F1_BAND = 0.01
 
@@ -101,14 +98,16 @@ def parse_args() -> argparse.Namespace:
 
 
 def ensure_data(data_dir: Path) -> None:
-    data_dir.mkdir(parents=True, exist_ok=True)
-    for name in ("train.csv", "validation.csv", "test.csv"):
-        path = data_dir / name
-        if path.exists() and path.stat().st_size > 0:
-            continue
-        url = RAW_URL.format(name=name)
-        print(f"Downloading {url}", flush=True)
-        urllib.request.urlretrieve(url, path)
+    missing = [
+        name
+        for name in ("train.csv", "validation.csv", "test.csv")
+        if not (data_dir / name).exists() or (data_dir / name).stat().st_size == 0
+    ]
+    if missing:
+        raise SystemExit(
+            f"Missing {', '.join(missing)} in {data_dir}. "
+            "Run src/prepare_data.py and then src/build_features.py first."
+        )
 
 
 def load_splits(data_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
@@ -191,6 +190,24 @@ def configurations(sets: dict[str, list[str]]) -> list[dict]:
                         "params_tried": "C in {0.1, 1, 10}; class_weight balanced",
                     }
                 )
+            for max_depth, min_leaf in ((4, 50), (7, 55), (10, 30)):
+                configs.append(
+                    {
+                        "algorithm": "Decision Tree",
+                        "feature_set": set_name,
+                        "features": columns,
+                        "use_neighbourhood": use_neighbourhood,
+                        "params": {
+                            "max_depth": max_depth,
+                            "min_samples_leaf": min_leaf,
+                            "class_weight": "balanced",
+                        },
+                        "params_tried": (
+                            "max_depth in {4, 7, 10}; min_samples_leaf in {30, 50, 55}; "
+                            "class_weight balanced"
+                        ),
+                    }
+                )
             for max_depth, min_leaf in ((8, 20), (16, 10), (None, 30)):
                 configs.append(
                     {
@@ -248,6 +265,13 @@ def build_estimator(config: dict):
             C=params["C"],
             class_weight=params["class_weight"],
             max_iter=2000,
+            random_state=RANDOM_STATE,
+        )
+    elif algorithm == "Decision Tree":
+        model = DecisionTreeClassifier(
+            max_depth=params["max_depth"],
+            min_samples_leaf=params["min_samples_leaf"],
+            class_weight=params["class_weight"],
             random_state=RANDOM_STATE,
         )
     elif algorithm == "Random Forest":
@@ -534,7 +558,7 @@ def main() -> None:
 
     chosen = choose(rows)
     per_algorithm = []
-    for algorithm in ("Logistic Regression", "Random Forest", "Gradient boosting"):
+    for algorithm in ("Logistic Regression", "Decision Tree", "Random Forest", "Gradient boosting"):
         per_algorithm.append(choose([row for row in rows if row["algorithm"] == algorithm]))
 
     print("\nChosen on validation only:", chosen["algorithm"], format_params(
@@ -600,7 +624,8 @@ def main() -> None:
             entry["importances"] = coefficient_table(pipeline, candidate, val)
             model_dir = outdir / "models"
             model_dir.mkdir(parents=True, exist_ok=True)
-            joblib.dump(pipeline, model_dir / "hotspot_model.joblib")
+            with open(model_dir / "hotspot_model.pkl", "wb") as handle:
+                pickle.dump(pipeline, handle)
             (model_dir / "hotspot_model.json").write_text(
                 json.dumps(
                     {
@@ -622,6 +647,13 @@ def main() -> None:
                 np.array([[cm[0], cm[1]], [cm[2], cm[3]]]),
                 f"{candidate['algorithm']} on the test set\nthreshold {candidate['threshold']:.2f}",
                 figures / "figure_6_1_confusion_matrix.png",
+            )
+        if candidate["algorithm"] == "Decision Tree":
+            cm = scored["confusion"]
+            plot_confusion(
+                np.array([[cm[0], cm[1]], [cm[2], cm[3]]]),
+                f"Decision Tree on the test set\nthreshold {candidate['threshold']:.2f}",
+                figures / "figure_6_3_decision_tree_confusion_matrix.png",
             )
         test_models.append(entry)
 

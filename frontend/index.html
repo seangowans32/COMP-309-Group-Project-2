@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Toronto Auto Theft Hotspot Forecast</title>
+  <style>
+    :root {
+      --bg: #0a1020;
+      --panel: #101a30;
+      --panel2: #0d1527;
+      --line: #1e2b49;
+      --ink: #e6eefb;
+      --muted: #8da2c4;
+      --accent: #38bdf8;
+      --hot: #ef2d2d;
+      --cool: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--ink);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background-image: radial-gradient(900px 400px at 85% -10%, rgba(56,189,248,.16), transparent),
+                        radial-gradient(700px 400px at 0% 0%, rgba(99,102,241,.14), transparent);
+      background-repeat: no-repeat;
+    }
+    .wrap { max-width: 1280px; margin: 0 auto; padding: 0 22px; }
+    header { padding: 26px 0 8px; }
+    .brand { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: space-between; }
+    h1 { margin: 0; font-size: 1.6rem; letter-spacing: -.4px; }
+    h1 span { color: var(--accent); }
+    .tagline { color: var(--muted); margin: 6px 0 0; max-width: 720px; line-height: 1.5; font-size: .95rem; }
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip { border: 1px solid var(--line); background: rgba(255,255,255,.03); color: var(--muted);
+            padding: 5px 12px; border-radius: 999px; font-size: .78rem; white-space: nowrap; }
+    .chip b { color: var(--ink); font-weight: 600; }
+
+    .controls {
+      display: grid; grid-template-columns: minmax(200px, 1.2fr) minmax(160px, .8fr) minmax(220px, 1.6fr) auto auto;
+      gap: 12px; align-items: end; margin: 18px 0; padding: 16px;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    }
+    @media (max-width: 980px) { .controls { grid-template-columns: 1fr 1fr; } .controls .wide { grid-column: 1 / -1; } }
+    label { display: block; font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+    input[type=text], select {
+      width: 100%; padding: 10px 12px; font-size: .95rem; border-radius: 9px; color: var(--ink);
+      background: var(--panel2); border: 1px solid var(--line);
+    }
+    input[type=text]:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+    input[type=range] { width: 100%; accent-color: var(--accent); height: 36px; }
+    button {
+      border: 0; border-radius: 9px; padding: 11px 18px; font-size: .95rem; font-weight: 600; cursor: pointer; color: #04121f;
+      background: var(--accent);
+    }
+    button:hover:not(:disabled) { filter: brightness(1.1); }
+    button:disabled { opacity: .45; cursor: default; }
+    button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); min-width: 96px; }
+
+    .fieldmsg { color: #fcd34d; font-size: .78rem; margin-top: 6px; min-height: 0; line-height: 1.35; }
+    .fieldmsg:empty { display: none; }
+    .fieldmsg button { all: unset; cursor: pointer; color: var(--accent); text-decoration: underline; margin-right: 8px; }
+    #detail.flash { animation: flash 1.1s ease-out; }
+    @keyframes flash { 0% { box-shadow: 0 0 0 3px rgba(56,189,248,.9); } 100% { box-shadow: 0 0 0 3px rgba(56,189,248,0); } }
+    .headline { margin: 12px 0 0; font-size: .95rem; line-height: 1.5; color: var(--ink); }
+    .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+    @media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+    .kpi .k { color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; }
+    .kpi .v { font-size: 1.7rem; font-weight: 800; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .kpi .s { color: var(--muted); font-size: .8rem; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    @media (max-width: 980px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+    .card h2 { margin: 0; font-size: 1rem; }
+    .card .cap { color: var(--muted); font-size: .8rem; margin: 3px 0 10px; line-height: 1.4; }
+    .stack { display: grid; gap: 16px; }
+
+    .mapbox { position: relative; background: var(--panel2); border-radius: 10px; border: 1px solid var(--line); overflow: hidden; }
+    #map { display: block; width: 100%; height: auto; }
+    #map path.area { stroke: #0a1020; stroke-width: 1.2; cursor: pointer; }
+    #map.anim path.area { transition: fill .45s ease; }
+    #map path.area:hover, #map path.area.hl { stroke: #fff; stroke-width: 2.4; }
+    #map path.area.sel { stroke: #38bdf8; stroke-width: 3.6; }
+    #map path.outline { fill: none; stroke: #2c3e66; stroke-width: 2; pointer-events: none; }
+    .monthmark { position: absolute; left: 16px; top: 10px; pointer-events: none; }
+    .monthmark .m { font-size: 2.3rem; font-weight: 800; letter-spacing: -1px; opacity: .92; }
+    .monthmark .b { display: inline-block; margin-top: 2px; padding: 3px 10px; border-radius: 999px; font-size: .72rem; font-weight: 700; }
+    .b.live { background: rgba(56,189,248,.18); color: var(--accent); border: 1px solid rgba(56,189,248,.5); }
+    .b.past { background: rgba(255,255,255,.06); color: var(--muted); border: 1px solid var(--line); }
+    #loading { position: absolute; right: 12px; top: 12px; background: rgba(10,16,32,.85); border: 1px solid var(--line);
+               padding: 6px 12px; border-radius: 999px; font-size: .78rem; color: var(--muted); display: none; }
+    .legend { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: .75rem; color: var(--muted); }
+    .legend .grad { flex: 1; height: 10px; border-radius: 5px; position: relative; }
+    .legend .tick { position: absolute; top: -4px; width: 2px; height: 18px; background: #fff; border-radius: 1px; }
+    .footnote { color: var(--muted); font-size: .72rem; margin-top: 8px; line-height: 1.4; }
+    #tip { position: fixed; z-index: 10; pointer-events: none; display: none; background: #0a1020; border: 1px solid #2c3e66;
+           padding: 8px 12px; border-radius: 9px; font-size: .82rem; box-shadow: 0 6px 20px rgba(0,0,0,.5); max-width: 260px; }
+    #tip b { display: block; margin-bottom: 3px; }
+    #tip span { color: var(--muted); }
+
+    .placeholder { color: var(--muted); text-align: center; padding: 42px 12px; line-height: 1.6; }
+    .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .where { font-size: 1.1rem; font-weight: 700; }
+    .when { color: var(--muted); font-size: .82rem; }
+    .verdict { padding: 5px 12px; border-radius: 999px; font-weight: 700; font-size: .8rem; }
+    .verdict.hot { background: rgba(239,45,45,.16); color: #ff7b7b; border: 1px solid rgba(239,45,45,.5); }
+    .verdict.cool { background: rgba(34,197,94,.14); color: #6ee7a0; border: 1px solid rgba(34,197,94,.45); }
+    .gaugebox { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+    .gauge { width: 200px; max-width: 100%; }
+    .facts { flex: 1; min-width: 160px; }
+    .fact { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: .86rem; }
+    .fact span:first-child { color: var(--muted); }
+    .explain { color: #b9c8e2; font-size: .88rem; line-height: 1.5; margin: 12px 0 0; }
+    h3 { margin: 18px 0 2px; font-size: .9rem; }
+    svg text { font-family: inherit; }
+
+    .rank { list-style: none; margin: 6px 0 0; padding: 0; }
+    .rank li { display: grid; grid-template-columns: 22px 1fr 44px; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 8px; cursor: pointer; font-size: .84rem; }
+    .rank li:hover, .rank li.hl { background: rgba(56,189,248,.1); }
+    .rank li.sel { outline: 1px solid rgba(56,189,248,.6); }
+    .rank .n { color: var(--muted); font-weight: 700; }
+    .rank .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rank .bar { height: 5px; background: #1b2744; border-radius: 3px; margin-top: 4px; overflow: hidden; }
+    .rank .bar > div { height: 100%; border-radius: 3px; }
+    .rank .p { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+
+    .perf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    @media (max-width: 760px) { .perf { grid-template-columns: minmax(0, 1fr); } }
+    .metric h4 { margin: 0 0 8px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .mrow { display: grid; grid-template-columns: 118px 1fr 46px; gap: 8px; align-items: center; font-size: .78rem; margin: 6px 0; }
+    .mrow .track { height: 9px; background: #1b2744; border-radius: 5px; overflow: hidden; }
+    .mrow .track > div { height: 100%; border-radius: 5px; background: #3b4f7a; }
+    .mrow.main .track > div { background: var(--accent); }
+    .mrow.main { color: var(--ink); font-weight: 600; }
+    .mrow span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+    .err { background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.5); color: #fcd34d; padding: 10px 14px; border-radius: 10px; font-size: .88rem; }
+    footer { text-align: center; color: var(--muted); font-size: .75rem; padding: 26px 0 34px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div>
+        <h1>Toronto <span>Auto Theft</span> Hotspot Forecast</h1>
+        <p class="tagline">Which neighbourhoods will be in the top quarter of Toronto for auto theft next month? A logistic regression model scores all 158 neighbourhoods using recent theft history.</p>
+      </div>
+      <div class="chips">
+        <span class="chip"><b>158</b> neighbourhoods</span>
+        <span class="chip"><b>18</b> features</span>
+        <span class="chip">Test ROC AUC <b>0.865</b></span>
+      </div>
+    </div>
+  </header>
+
+  <section class="controls">
+    <div>
+      <label for="neighbourhood">Neighbourhood</label>
+      <input id="neighbourhood" type="text" list="hoods" placeholder="Search, or click the map" autocomplete="off">
+      <datalist id="hoods"></datalist>
+      <div class="fieldmsg" id="hoodMsg" role="status"></div>
+    </div>
+    <div>
+      <label for="month">Forecast month</label>
+      <select id="month"></select>
+    </div>
+    <div class="wide">
+      <label for="slider" id="sliderLabel">Time slider</label>
+      <input id="slider" type="range" min="0" max="0" value="0">
+    </div>
+    <button id="play" class="ghost" type="button" disabled>&#9654; Play</button>
+    <button id="predict" type="button" disabled>Predict</button>
+  </section>
+
+  <section class="kpis">
+    <div class="kpi"><div class="k">Predicted hotspots</div><div class="v" id="kHot">-</div><div class="s" id="kHotS">of 158 neighbourhoods</div></div>
+    <div class="kpi"><div class="k">Highest risk</div><div class="v" id="kTop">-</div><div class="s" id="kTopS">&nbsp;</div></div>
+    <div class="kpi"><div class="k">Average probability</div><div class="v" id="kAvg">-</div><div class="s">across the city</div></div>
+    <div class="kpi"><div class="k">Month type</div><div class="v" id="kType">-</div><div class="s" id="kTypeS">&nbsp;</div></div>
+  </section>
+
+  <section class="layout">
+    <div class="card">
+      <h2>Predicted hotspot risk across Toronto</h2>
+      <div class="cap">Each area is coloured by the model's hotspot probability for the chosen month. Hover for details, click to select. Press Play to watch it change over time.</div>
+      <div class="mapbox">
+        <svg id="map" role="img" aria-label="Map of Toronto neighbourhoods coloured by predicted hotspot probability"></svg>
+        <div class="monthmark"><div class="m" id="mapMonth"></div><span class="b past" id="mapBadge"></span></div>
+        <div id="loading"></div>
+      </div>
+      <div class="legend">
+        <span>Low</span>
+        <div class="grad" id="grad"><div class="tick" id="gradTick"></div></div>
+        <span>High</span>
+        <span id="cutText"></span>
+      </div>
+      <div class="footnote">Areas are approximate: each neighbourhood gets the part of the city closest to the middle of its recorded thefts. They are not the official boundaries.</div>
+    </div>
+
+    <div class="stack">
+      <div class="card" id="detail">
+        <div class="placeholder">Click a neighbourhood on the map, or search for one and press Predict.</div>
+      </div>
+      <div class="card">
+        <h2>Highest-risk neighbourhoods</h2>
+        <div class="cap" id="rankCap">Top 10 for the chosen month.</div>
+        <ul class="rank" id="rank"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" style="margin-top:16px">
+    <h2>How well does the model work?</h2>
+    <div class="cap">Scored on months it never saw during training (January 2024 to September 2026), against two simple rules. Trained on February 2015 to December 2021, with balanced class weights.</div>
+    <div class="perf">
+      <div class="metric"><h4>F1 score</h4>
+        <div class="mrow main"><span>This model</span><div class="track"><div style="width:67.85%"></div></div><span>0.679</span></div>
+        <div class="mrow"><span>12-month rank rule</span><div class="track"><div style="width:66.17%"></div></div><span>0.662</span></div>
+        <div class="mrow"><span>Same as last month</span><div class="track"><div style="width:60.01%"></div></div><span>0.600</span></div>
+      </div>
+      <div class="metric"><h4>Recall (hotspots caught)</h4>
+        <div class="mrow main"><span>This model</span><div class="track"><div style="width:78.17%"></div></div><span>0.782</span></div>
+        <div class="mrow"><span>12-month rank rule</span><div class="track"><div style="width:62.1%"></div></div><span>0.621</span></div>
+        <div class="mrow"><span>Same as last month</span><div class="track"><div style="width:59.85%"></div></div><span>0.599</span></div>
+      </div>
+      <div class="metric"><h4>ROC AUC</h4>
+        <div class="mrow main"><span>This model</span><div class="track"><div style="width:86.47%"></div></div><span>0.865</span></div>
+        <div class="mrow"><span>12-month rank rule</span><div class="track"><div style="width:86.29%"></div></div><span>0.863</span></div>
+        <div class="mrow"><span>Same as last month</span><div class="track"><div style="width:71.84%"></div></div><span>0.718</span></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>COMP 309 Group Project 2, Group 4. The probability is the model's score for hotspot status, not the chance that a particular vehicle is stolen. Predictions come from historical patterns and are not guarantees.</footer>
+</div>
+<div id="tip"></div>
+
+<script>
+/*MAP_DATA_START*/const MAP = {"width":1000,"height":711,"outline":"M0.0 276.3L67.2 551.1L180.7 704.9L188.3 710.8L193.1 710.7L232.0 700.6L263.6 690.2L552.3 591.4L686.7 488.8L701.5 475.4L966.8 217.8L984.9 192.6L987.9 188.3L989.1 186.5L1000.0 168.9L995.4 156.4L887.9 0.0Z","shapes":{"West Humber-Clairville (1)":{"d":"M8.6 311.3L44.4 457.9L72.8 451.7L110.0 421.4L121.7 402.4L111.4 337.8L96.9 325.2Z","c":[67.0,379.1]},"Mount Olive-Silverstone-Jamestown (2)":{"d":"M0.0 276.3L8.6 311.3L96.9 325.2L129.2 277.2L114.5 240.7Z","c":[68.8,285.8]},"Thistletown-Beaumond Heights (3)":{"d":"M129.2 277.2L96.9 325.2L111.4 337.8L151.5 331.3L173.0 316.8L158.9 286.2Z","c":[135.7,310.2]},"Rexdale-Kipling (4)":{"d":"M166.4 386.8L151.5 331.3L111.4 337.8L121.7 402.4Z","c":[137.5,365.4]},"Elms-Old Rexdale (5)":{"d":"M173.0 316.8L151.5 331.3L166.4 386.8L177.1 386.9L197.7 323.4Z","c":[173.7,347.4]},"Kingsview Village-The Westway (6)":{"d":"M177.1 386.9L166.4 386.8L121.7 402.4L110.0 421.4L192.6 449.1L201.4 401.8Z","c":[162.4,415.4]},"Willowridge-Martingrove-Richview (7)":{"d":"M143.1 493.1L195.7 457.4L192.6 449.1L110.0 421.4L72.8 451.7Z","c":[134.4,455.6]},"Humber Heights-Westmount (8)":{"d":"M201.5 401.7L201.4 401.8L192.6 449.1L195.7 457.4L196.9 458.2L243.6 452.0L248.6 425.3Z","c":[218.4,433.7]},"Edenbridge-Humber Valley (9)":{"d":"M243.6 452.0L196.9 458.2L215.8 511.9L260.9 499.3L262.5 497.6L260.1 468.2Z","c":[231.5,479.9]},"Princess-Rosethorn (10)":{"d":"M215.8 511.9L196.9 458.2L195.7 457.4L143.1 493.1L155.6 521.5L206.4 527.5Z","c":[182.2,498.0]},"Eringate-Centennial-West Deane (11)":{"d":"M44.4 457.9L67.2 551.1L72.8 558.7L99.8 557.2L153.6 525.1L155.6 521.5L143.1 493.1L72.8 451.7Z","c":[95.0,506.7]},"Markland Wood (12)":{"d":"M72.8 558.7L135.6 643.8L151.9 628.9L163.8 595.5L160.5 590.6L99.8 557.2Z","c":[124.0,595.5]},"Etobicoke West Mall (13)":{"d":"M153.6 525.1L99.8 557.2L160.5 590.6Z","c":[138.0,557.6]},"Kingsway South (15)":{"d":"M260.9 499.3L215.8 511.9L206.4 527.5L218.2 570.1L270.8 552.2Z","c":[238.7,534.4]},"Stonegate-Queensway (16)":{"d":"M270.8 552.2L218.2 570.1L216.9 574.4L238.6 611.4L279.4 603.9L298.9 578.8L290.7 560.5Z","c":[258.9,581.3]},"New Toronto (18)":{"d":"M237.3 698.8L263.6 690.2L312.9 673.4L233.5 640.7L225.0 648.8L221.4 667.7Z","c":[255.9,670.3]},"Long Branch (19)":{"d":"M173.1 694.6L180.7 704.9L188.3 710.8L193.1 710.7L232.0 700.6L237.3 698.8L221.4 667.7Z","c":[206.7,692.3]},"Alderwood (20)":{"d":"M135.6 643.8L173.1 694.6L221.4 667.7L225.0 648.8L151.9 628.9Z","c":[179.9,658.7]},"Humber Summit (21)":{"d":"M182.9 219.4L114.5 240.7L129.2 277.2L158.9 286.2L190.4 244.6Z","c":[153.9,252.0]},"Humbermede (22)":{"d":"M190.4 244.6L158.9 286.2L173.0 316.8L197.7 323.4L208.5 321.3L211.9 318.2L215.1 265.5Z","c":[190.6,287.6]},"Pelmo Park-Humberlea (23)":{"d":"M197.7 323.4L177.1 386.9L201.4 401.8L201.5 401.7L232.0 373.6L208.5 321.3Z","c":[203.8,364.6]},"Black Creek (24)":{"d":"M261.1 195.1L182.9 219.4L190.4 244.6L215.1 265.5L256.1 256.5Z","c":[226.4,231.9]},"Glenfield-Jane Heights (25)":{"d":"M256.1 256.5L215.1 265.5L211.9 318.2L268.0 314.6L282.3 282.5Z","c":[244.0,289.0]},"York University Heights (27)":{"d":"M304.5 181.6L261.1 195.1L256.1 256.5L282.3 282.5L318.7 272.7L327.9 218.9Z","c":[291.2,232.6]},"Rustic (28)":{"d":"M238.5 374.0L264.1 405.5L290.3 386.6L280.1 347.1Z","c":[267.5,377.1]},"Maple Leaf (29)":{"d":"M281.3 344.0L280.1 347.1L290.3 386.6L314.6 398.5L335.8 394.5L341.4 386.9L330.9 343.1Z","c":[311.7,368.9]},"Brookhaven-Amesbury (30)":{"d":"M314.6 398.5L290.3 386.6L264.1 405.5L262.7 414.2L294.3 436.5Z","c":[288.8,409.6]},"Yorkdale-Glen Park (31)":{"d":"M330.9 343.1L341.4 386.9L375.1 384.6L382.0 337.5L338.4 332.5Z","c":[356.6,358.7]},"Englemount-Lawrence (32)":{"d":"M420.9 355.8L390.6 332.8L382.0 337.5L375.1 384.6L380.3 387.3L418.1 373.1Z","c":[395.8,361.3]},"Clanton Park (33)":{"d":"M338.4 332.5L382.0 337.5L390.6 332.8L400.9 296.1L384.4 280.8L336.6 287.3Z","c":[367.2,309.0]},"Bathurst Manor (34)":{"d":"M327.9 218.9L318.7 272.7L336.6 287.3L384.4 280.8L391.6 237.7L383.9 223.7Z","c":[354.9,252.7]},"Westminster-Branson (35)":{"d":"M395.3 153.3L304.5 181.6L327.9 218.9L383.9 223.7L395.0 201.7Z","c":[357.9,191.7]},"Newtonbrook West (36)":{"d":"M402.5 151.0L395.3 153.3L395.0 201.7L426.2 205.7L447.4 194.1Z","c":[414.2,183.3]},"Willowdale West (37)":{"d":"M426.2 205.7L395.0 201.7L383.9 223.7L391.6 237.7L428.0 241.7L435.0 235.0Z","c":[409.7,222.5]},"Lansing-Westgate (38)":{"d":"M428.0 241.7L391.6 237.7L384.4 280.8L400.9 296.1L434.2 294.9L446.4 289.0Z","c":[413.1,268.9]},"Bedford Park-Nortown (39)":{"d":"M434.2 294.9L400.9 296.1L390.6 332.8L420.9 355.8L433.8 347.8Z","c":[415.7,322.7]},"St.Andrew-Windfields (40)":{"d":"M462.4 289.3L475.0 298.0L521.3 300.4L546.6 263.0L484.5 234.3L477.2 239.5Z","c":[500.5,271.2]},"Bridle Path-Sunnybrook-York Mills (41)":{"d":"M535.8 345.6L521.3 300.4L475.0 298.0L466.9 351.5L467.9 352.9L496.3 363.7L507.5 363.0Z","c":[499.5,330.6]},"Banbury-Don Mills (42)":{"d":"M546.6 263.0L521.3 300.4L535.8 345.6L547.9 352.1L598.2 331.1L603.6 313.2L562.1 267.1L550.3 261.0L550.0 260.9Z","c":[559.3,309.5]},"Victoria Village (43)":{"d":"M603.6 313.2L598.2 331.1L623.7 364.1L658.2 357.4L673.5 335.0L670.2 313.8L627.9 300.1Z","c":[636.3,331.5]},"Flemingdon Park (44)":{"d":"M610.7 399.1L623.7 364.1L598.2 331.1L547.9 352.1L550.2 358.7L595.3 396.9L610.6 399.2Z","c":[590.5,364.2]},"Pleasant View (46)":{"d":"M584.4 136.6L554.0 172.3L589.2 197.8L610.5 206.4L614.6 195.2Z","c":[586.1,174.2]},"Don Valley Village (47)":{"d":"M589.2 197.8L554.0 172.3L529.5 180.3L528.1 182.7L543.0 222.2Z","c":[554.4,195.3]},"Hillcrest Village (48)":{"d":"M570.1 98.9L508.2 118.2L529.5 180.3L554.0 172.3L584.4 136.6L585.9 131.8Z","c":[547.2,137.0]},"Bayview Woods-Steeles (49)":{"d":"M508.2 118.2L458.6 133.6L473.3 185.1L491.1 194.5L528.1 182.7L529.5 180.3Z","c":[494.0,157.5]},"Newtonbrook East (50)":{"d":"M458.6 133.6L402.5 151.0L447.4 194.1L450.3 194.6L473.3 185.1Z","c":[443.7,163.4]},"Bayview Village (52)":{"d":"M484.5 234.3L546.6 263.0L550.0 260.9L543.0 222.2L528.1 182.7L491.1 194.5Z","c":[517.8,221.9]},"Henry Farm (53)":{"d":"M550.0 260.9L550.3 261.0L610.8 207.9L610.5 206.4L589.2 197.8L543.0 222.2Z","c":[571.7,224.7]},"O'Connor-Parkview (54)":{"d":"M658.2 357.4L623.7 364.1L610.7 399.1L651.8 410.6L675.2 393.9Z","c":[643.3,384.8]},"Thorncliffe Park (55)":{"d":"M595.3 396.9L550.2 358.7L542.2 413.5L559.2 418.2Z","c":[563.0,392.9]},"Leaside-Bennington (56)":{"d":"M542.2 413.5L550.2 358.7L547.9 352.1L535.8 345.6L507.5 363.0L512.0 420.9L522.5 424.9Z","c":[528.3,384.3]},"Broadview North (57)":{"d":"M574.0 449.6L573.7 441.5L559.2 418.2L542.2 413.5L522.5 424.9L529.0 454.5L571.8 452.7L573.4 451.2Z","c":[547.4,436.1]},"Old East York (58)":{"d":"M610.6 399.2L595.3 396.9L559.2 418.2L573.7 441.5L609.7 413.9Z","c":[586.0,416.8]},"Danforth East York (59)":{"d":"M618.3 444.0L609.7 413.9L573.7 441.5L574.0 449.6Z","c":[598.0,435.7]},"Woodbine-Lumsden (60)":{"d":"M654.1 430.2L651.8 410.6L610.7 399.1L610.6 399.2L609.7 413.9L618.3 444.0L618.6 444.4L634.5 447.4Z","c":[630.7,423.1]},"Taylor-Massey (61)":{"d":"M682.9 396.8L675.2 393.9L651.8 410.6L654.1 430.2L680.1 445.0Z","c":[669.3,418.4]},"East End-Danforth (62)":{"d":"M680.1 445.0L654.1 430.2L634.5 447.4L649.0 467.5L690.2 460.0Z","c":[660.5,450.7]},"The Beaches (63)":{"d":"M634.8 528.4L686.7 488.8L701.5 475.4L708.0 469.1L690.2 460.0L649.0 467.5L634.8 498.2Z","c":[664.2,487.0]},"Woodbine Corridor (64)":{"d":"M634.8 498.2L649.0 467.5L634.5 447.4L618.6 444.4L610.6 465.5Z","c":[629.8,467.8]},"Greenwood-Coxwell (65)":{"d":"M627.3 534.1L634.8 528.4L634.8 498.2L610.6 465.5L597.8 470.8L588.5 492.0Z","c":[614.6,498.0]},"Danforth (66)":{"d":"M610.6 465.5L618.6 444.4L618.3 444.0L574.0 449.6L573.4 451.2L597.8 470.8Z","c":[598.4,455.8]},"Playter Estates-Danforth (67)":{"d":"M571.8 452.7L529.0 454.5L525.9 465.9L535.4 481.5L539.2 484.8L568.2 470.3Z","c":[547.9,465.8]},"North Riverdale (68)":{"d":"M580.6 491.2L568.2 470.3L539.2 484.8L544.4 495.5L556.1 504.9Z","c":[560.1,488.0]},"Blake-Jones (69)":{"d":"M588.5 492.0L597.8 470.8L573.4 451.2L571.8 452.7L568.2 470.3L580.6 491.2Z","c":[581.9,472.5]},"South Riverdale (70)":{"d":"M576.6 572.8L627.3 534.1L588.5 492.0L580.6 491.2L556.1 504.9L563.3 553.4Z","c":[585.9,529.5]},"Cabbagetown-South St.James Town (71)":{"d":"M544.4 495.5L539.2 484.8L535.4 481.5L509.4 505.5L508.9 510.4L513.8 513.8L524.8 514.4Z","c":[527.1,500.0]},"Regent Park (72)":{"d":"M563.3 553.4L556.1 504.9L544.4 495.5L524.8 514.4L543.5 542.8Z","c":[546.3,522.9]},"Moss Park (73)":{"d":"M543.5 542.8L524.8 514.4L513.8 513.8L515.0 538.0Z","c":[525.1,529.1]},"North St.James Town (74)":{"d":"M535.4 481.5L525.9 465.9L495.3 475.5L509.4 505.5Z","c":[515.2,483.1]},"Kensington-Chinatown (78)":{"d":"M474.1 516.3L447.9 529.4L453.3 548.2L456.8 551.2L480.6 540.5L479.3 519.8Z","c":[465.4,533.8]},"University (79)":{"d":"M468.7 500.2L436.0 496.5L443.3 526.6L447.9 529.4L474.1 516.3Z","c":[454.1,511.3]},"Palmerston-Little Italy (80)":{"d":"M443.3 526.6L436.0 496.5L429.8 491.0L407.9 520.3L410.9 530.8L419.2 535.5Z","c":[426.3,516.4]},"Trinity-Bellwoods (81)":{"d":"M453.3 548.2L447.9 529.4L443.3 526.6L419.2 535.5L425.4 556.6Z","c":[436.2,541.5]},"Dufferin Grove (83)":{"d":"M410.9 530.8L407.9 520.3L391.1 512.7L362.6 527.9L361.5 535.5L391.6 547.2Z","c":[387.5,529.9]},"Little Portugal (84)":{"d":"M425.4 556.6L419.2 535.5L410.9 530.8L391.6 547.2L395.5 560.0L417.9 572.0L421.4 567.9Z","c":[410.0,551.5]},"South Parkdale (85)":{"d":"M374.2 652.4L417.4 637.6L417.9 572.0L395.5 560.0L353.1 601.4Z","c":[390.4,607.4]},"Roncesvalles (86)":{"d":"M395.5 560.0L391.6 547.2L361.5 535.5L352.8 545.5L347.4 593.7L353.1 601.4Z","c":[367.6,564.5]},"High Park-Swansea (87)":{"d":"M290.7 560.5L298.9 578.8L347.4 593.7L352.8 545.5L317.5 533.5L301.6 545.0Z","c":[324.4,562.7]},"High Park North (88)":{"d":"M317.8 513.2L317.5 533.5L352.8 545.5L361.5 535.5L362.6 527.9L351.8 502.5L345.5 500.8Z","c":[340.5,523.5]},"Runnymede-Bloor West Village (89)":{"d":"M301.6 545.0L317.5 533.5L317.8 513.2L297.9 495.9L283.3 499.0Z","c":[302.6,518.3]},"Junction Area (90)":{"d":"M297.9 495.9L317.8 513.2L345.5 500.8L324.6 472.4L314.4 471.9Z","c":[320.8,493.0]},"Weston-Pelham Park (91)":{"d":"M324.6 472.4L345.5 500.8L351.8 502.5L363.6 488.4L355.3 462.0L343.0 458.6Z","c":[346.1,479.3]},"Corso Italia-Davenport (92)":{"d":"M355.3 462.0L363.6 488.4L389.0 484.2L392.2 481.0L391.1 458.7L373.0 451.4Z","c":[374.9,470.3]},"Wychwood (94)":{"d":"M391.1 458.7L392.2 481.0L429.5 490.0L434.4 476.9L427.5 451.9L397.5 453.1Z","c":[412.8,469.7]},"Annex (95)":{"d":"M434.4 476.9L429.5 490.0L429.8 491.0L436.0 496.5L468.7 500.2L483.0 473.6L476.8 465.6L474.3 465.0Z","c":[457.0,483.5]},"Casa Loma (96)":{"d":"M427.5 451.9L434.4 476.9L474.3 465.0L446.2 436.6L432.3 442.8Z","c":[446.7,457.6]},"Yonge-St.Clair (97)":{"d":"M446.2 436.6L474.3 465.0L476.8 465.6L491.2 425.6L456.1 419.0Z","c":[469.3,438.4]},"Rosedale-Moore Park (98)":{"d":"M525.9 465.9L529.0 454.5L522.5 424.9L512.0 420.9L497.0 422.3L491.2 425.6L476.8 465.6L483.0 473.6L487.9 474.9L495.3 475.5Z","c":[504.0,449.2]},"Mount Pleasant East (99)":{"d":"M512.0 420.9L507.5 363.0L496.3 363.7L481.4 392.2L497.0 422.3Z","c":[499.0,393.5]},"Yonge-Eglinton (100)":{"d":"M431.3 390.3L431.8 396.5L455.3 416.9L467.9 392.6L457.7 378.2Z","c":[450.7,395.9]},"Forest Hill South (101)":{"d":"M432.3 442.8L446.2 436.6L456.1 419.0L455.3 416.9L431.8 396.5L412.7 417.2Z","c":[434.8,420.2]},"Forest Hill North (102)":{"d":"M418.1 373.1L380.3 387.3L390.9 414.1L397.8 418.2L412.7 417.2L431.8 396.5L431.3 390.3Z","c":[406.7,396.2]},"Lawrence Park South (103)":{"d":"M467.9 352.9L466.9 351.5L433.8 347.8L420.9 355.8L418.1 373.1L431.3 390.3L457.7 378.2Z","c":[441.1,366.5]},"Lawrence Park North (105)":{"d":"M475.0 298.0L462.4 289.3L446.4 289.0L434.2 294.9L433.8 347.8L466.9 351.5Z","c":[452.8,319.4]},"Humewood-Cedarvale (106)":{"d":"M397.5 453.1L427.5 451.9L432.3 442.8L412.7 417.2L397.8 418.2Z","c":[411.7,437.1]},"Oakwood Village (107)":{"d":"M373.0 451.4L391.1 458.7L397.5 453.1L397.8 418.2L390.9 414.1L368.0 431.3Z","c":[385.3,437.2]},"Briar Hill-Belgravia (108)":{"d":"M380.3 387.3L375.1 384.6L341.4 386.9L335.8 394.5L343.6 422.2L368.0 431.3L390.9 414.1Z","c":[362.7,406.0]},"Caledonia-Fairbank (109)":{"d":"M343.0 458.6L355.3 462.0L373.0 451.4L368.0 431.3L343.6 422.2L338.3 433.9Z","c":[354.4,442.7]},"Keelesdale-Eglinton West (110)":{"d":"M298.3 445.6L314.4 471.9L324.6 472.4L343.0 458.6L338.3 433.9Z","c":[323.0,453.2]},"Rockcliffe-Smythe (111)":{"d":"M260.1 468.2L262.5 497.6L283.3 499.0L297.9 495.9L314.4 471.9L298.3 445.6L296.1 444.2Z","c":[285.9,474.9]},"Beechborough-Greenbrook (112)":{"d":"M335.8 394.5L314.6 398.5L294.3 436.5L296.1 444.2L298.3 445.6L338.3 433.9L343.6 422.2Z","c":[320.5,420.9]},"Weston (113)":{"d":"M232.0 373.6L201.5 401.7L248.6 425.3L262.7 414.2L264.1 405.5L238.5 374.0Z","c":[236.1,400.2]},"Lambton Baby Point (114)":{"d":"M262.5 497.6L260.9 499.3L270.8 552.2L290.7 560.5L301.6 545.0L283.3 499.0Z","c":[280.3,528.5]},"Mount Dennis (115)":{"d":"M248.6 425.3L243.6 452.0L260.1 468.2L296.1 444.2L294.3 436.5L262.7 414.2Z","c":[266.7,441.2]},"Steeles (116)":{"d":"M643.7 76.0L570.1 98.9L585.9 131.8L618.5 133.7L654.0 109.0Z","c":[614.0,106.8]},"Tam O'Shanter-Sullivan (118)":{"d":"M614.6 195.2L610.5 206.4L610.8 207.9L641.9 238.3L654.6 237.5L689.5 208.2L676.4 168.6L639.0 171.4Z","c":[651.2,201.7]},"Wexford/Maryvale (119)":{"d":"M654.6 237.5L641.9 238.3L630.5 256.4L627.9 300.1L670.2 313.8L689.6 288.3Z","c":[654.7,278.0]},"Clairlea-Birchmount (120)":{"d":"M673.5 335.0L658.2 357.4L675.2 393.9L682.9 396.8L707.2 395.6L731.7 377.7L711.6 349.8Z","c":[692.2,368.3]},"Oakridge (121)":{"d":"M708.0 469.1L713.7 463.5L707.2 395.6L682.9 396.8L680.1 445.0L690.2 460.0Z","c":[696.8,430.8]},"Birchcliffe-Cliffside (122)":{"d":"M713.7 463.5L774.9 404.1L743.0 379.0L731.7 377.7L707.2 395.6Z","c":[734.0,413.2]},"Cliffcrest (123)":{"d":"M774.9 404.1L834.9 345.9L793.5 322.6L763.9 331.2L743.0 379.0Z","c":[784.3,359.7]},"Kennedy Park (124)":{"d":"M734.5 305.2L711.6 349.8L731.7 377.7L743.0 379.0L763.9 331.2Z","c":[737.5,343.5]},"Ionview (125)":{"d":"M689.6 288.3L670.2 313.8L673.5 335.0L711.6 349.8L734.5 305.2L733.8 302.8L712.0 283.5Z","c":[701.6,315.4]},"Dorset Park (126)":{"d":"M689.5 208.2L654.6 237.5L689.6 288.3L712.0 283.5L730.6 242.2L705.1 212.7Z","c":[694.6,247.3]},"Agincourt South-Malvern West (128)":{"d":"M752.2 144.9L684.3 149.7L676.4 168.6L689.5 208.2L705.1 212.7L763.1 161.6Z","c":[714.5,173.0]},"Agincourt North (129)":{"d":"M753.9 55.7L674.4 122.0L684.3 149.7L752.2 144.9L755.2 59.9Z","c":[722.2,113.9]},"Milliken (130)":{"d":"M754.2 41.6L643.7 76.0L654.0 109.0L674.4 122.0L753.9 55.7Z","c":[693.7,80.5]},"Centennial Scarborough (133)":{"d":"M936.5 247.3L966.8 217.8L984.9 192.6L987.9 188.3L989.1 186.5L997.9 172.2L925.4 159.9L905.4 203.9Z","c":[946.4,196.8]},"Highland Creek (134)":{"d":"M860.4 148.6L873.0 193.6L905.4 203.9L925.4 159.9L897.8 89.6L877.5 109.1Z","c":[892.4,151.9]},"Morningside (135)":{"d":"M792.3 169.5L814.7 209.9L836.4 220.0L873.0 193.6L860.4 148.6L799.3 164.1Z","c":[835.3,182.8]},"West Hill (136)":{"d":"M904.6 278.3L936.5 247.3L905.4 203.9L873.0 193.6L836.4 220.0L841.3 243.3Z","c":[885.9,234.4]},"Eglinton East (138)":{"d":"M733.8 302.8L734.5 305.2L763.9 331.2L793.5 322.6L783.7 274.5Z","c":[768.1,305.6]},"Scarborough Village (139)":{"d":"M834.9 345.9L851.1 330.1L823.2 268.4L783.9 273.7L783.7 274.5L793.5 322.6Z","c":[816.2,305.3]},"Guildwood (140)":{"d":"M851.1 330.1L904.6 278.3L841.3 243.3L823.2 268.4Z","c":[858.6,283.0]},"Golfdale-Cedarbrae-Woburn (141)":{"d":"M836.4 220.0L814.7 209.9L770.8 247.9L783.9 273.7L823.2 268.4L841.3 243.3Z","c":[808.4,244.4]},"Woburn North (142)":{"d":"M770.8 247.9L814.7 209.9L792.3 169.5L769.3 165.3L755.1 240.7Z","c":[781.6,206.2]},"West Rouge (143)":{"d":"M997.9 172.2L1000.0 168.9L995.4 156.4L917.9 43.7L897.8 89.6L925.4 159.9Z","c":[941.6,119.2]},"Morningside Heights (144)":{"d":"M917.9 43.7L887.9 0.0L754.2 41.6L753.9 55.7L755.2 59.9L814.3 110.3L877.5 109.1L897.8 89.6Z","c":[842.3,58.7]},"Malvern West (145)":{"d":"M755.2 59.9L752.2 144.9L763.1 161.6L769.3 165.3L792.3 169.5L799.3 164.1L814.3 110.3Z","c":[778.7,121.3]},"Malvern East (146)":{"d":"M799.3 164.1L860.4 148.6L877.5 109.1L814.3 110.3Z","c":[836.3,132.8]},"L'Amoreaux West (147)":{"d":"M618.5 133.7L585.9 131.8L584.4 136.6L614.6 195.2L639.0 171.4Z","c":[612.4,158.7]},"East L'Amoreaux (148)":{"d":"M654.0 109.0L618.5 133.7L639.0 171.4L676.4 168.6L684.3 149.7L674.4 122.0Z","c":[653.6,142.7]},"Parkwoods-O'Connor Hills (149)":{"d":"M562.1 267.1L603.6 313.2L627.9 300.1L630.5 256.4Z","c":[603.6,281.3]},"Fenside-Parkwoods (150)":{"d":"M610.8 207.9L550.3 261.0L562.1 267.1L630.5 256.4L641.9 238.3Z","c":[600.7,242.5]},"Yonge-Doris (151)":{"d":"M447.4 194.1L426.2 205.7L435.0 235.0L449.0 230.0L450.3 194.6Z","c":[440.1,214.3]},"East Willowdale (152)":{"d":"M477.2 239.5L484.5 234.3L491.1 194.5L473.3 185.1L450.3 194.6L449.0 230.0Z","c":[469.5,211.9]},"Avondale (153)":{"d":"M435.0 235.0L428.0 241.7L446.4 289.0L462.4 289.3L477.2 239.5L449.0 230.0Z","c":[452.9,257.0]},"Oakdale-Beverley Heights (154)":{"d":"M268.0 314.6L211.9 318.2L208.5 321.3L232.0 373.6L238.5 374.0L280.1 347.1L281.3 344.0Z","c":[245.1,339.8]},"Downsview (155)":{"d":"M318.7 272.7L282.3 282.5L268.0 314.6L281.3 344.0L330.9 343.1L338.4 332.5L336.6 287.3Z","c":[305.9,311.2]},"Bendale-Glen Andrew (156)":{"d":"M763.1 161.6L705.1 212.7L730.6 242.2L755.1 240.7L769.3 165.3Z","c":[741.6,207.2]},"Bendale South (157)":{"d":"M730.6 242.2L712.0 283.5L733.8 302.8L783.7 274.5L783.9 273.7L770.8 247.9L755.1 240.7Z","c":[746.4,269.5]},"Islington (158)":{"d":"M218.2 570.1L206.4 527.5L155.6 521.5L153.6 525.1L160.5 590.6L163.8 595.5L216.9 574.4Z","c":[183.0,555.8]},"Etobicoke City Centre (159)":{"d":"M225.0 648.8L233.5 640.7L238.6 611.4L216.9 574.4L163.8 595.5L151.9 628.9Z","c":[199.6,613.6]},"Mimico-Queensway (160)":{"d":"M312.9 673.4L315.5 672.5L279.4 603.9L238.6 611.4L233.5 640.7Z","c":[271.3,635.6]},"Humber Bay Shores (161)":{"d":"M315.5 672.5L374.2 652.4L353.1 601.4L347.4 593.7L298.9 578.8L279.4 603.9Z","c":[325.7,624.9]},"West Queen West (162)":{"d":"M456.8 551.2L453.3 548.2L425.4 556.6L421.4 567.9L458.5 571.1L459.6 565.9Z","c":[442.8,561.0]},"Fort York-Liberty Village (163)":{"d":"M417.4 637.6L468.1 620.2L458.5 571.1L421.4 567.9L417.9 572.0Z","c":[439.4,600.7]},"Wellington Place (164)":{"d":"M480.6 540.5L456.8 551.2L459.6 565.9L496.8 559.1L496.2 553.9Z","c":[475.7,554.1]},"Harbourfront-CityPlace (165)":{"d":"M468.1 620.2L516.7 603.6L496.8 559.1L459.6 565.9L458.5 571.1Z","c":[484.7,588.5]},"St Lawrence-East Bayfront-The Islands (166)":{"d":"M516.7 603.6L552.3 591.4L576.6 572.8L563.3 553.4L543.5 542.8L515.0 538.0L506.9 541.4L496.2 553.9L496.8 559.1Z","c":[532.9,568.3]},"Church-Wellesley (167)":{"d":"M508.9 510.4L509.4 505.5L495.3 475.5L487.9 474.9L494.5 515.9Z","c":[497.8,496.6]},"Downtown Yonge East (168)":{"d":"M515.0 538.0L513.8 513.8L508.9 510.4L494.5 515.9L494.3 516.1L506.9 541.4Z","c":[506.8,524.6]},"Bay-Cloverhill (169)":{"d":"M494.5 515.9L487.9 474.9L483.0 473.6L468.7 500.2L474.1 516.3L479.3 519.8L494.3 516.1Z","c":[482.3,499.7]},"Yonge-Bay Corridor (170)":{"d":"M479.3 519.8L480.6 540.5L496.2 553.9L506.9 541.4L494.3 516.1Z","c":[491.9,534.2]},"Junction-Wallace Emerson (171)":{"d":"M363.6 488.4L351.8 502.5L362.6 527.9L391.1 512.7L389.0 484.2Z","c":[372.7,504.3]},"Dovercourt Village (172)":{"d":"M392.2 481.0L389.0 484.2L391.1 512.7L407.9 520.3L429.8 491.0L429.5 490.0Z","c":[405.6,499.0]},"North Toronto (173)":{"d":"M496.3 363.7L467.9 352.9L457.7 378.2L467.9 392.6L481.4 392.2Z","c":[475.5,373.4]},"South Eglinton-Davisville (174)":{"d":"M456.1 419.0L491.2 425.6L497.0 422.3L481.4 392.2L467.9 392.6L455.3 416.9Z","c":[476.0,410.1]}}};/*MAP_DATA_END*/
+
+const $ = id => document.getElementById(id);
+const SVG_NS = "http://www.w3.org/2000/svg";
+const state = { hoods: [], months: [], month: null, selected: null, threshold: 0.53, scores: new Map(), token: 0, detailToken: 0, playing: false };
+const predictCache = new Map();   // "neighbourhood|month" -> API result
+const monthCache = new Map();     // month -> Map(neighbourhood -> API result)
+const paths = new Map();          // neighbourhood -> <path>
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function svgEl(tag, attrs, text) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, v);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+const pct = (p, d = 0) => (p * 100).toFixed(d) + "%";
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function monthLabel(m) {
+  const [y, mo] = m.split("-").map(Number);
+  return new Date(y, mo - 1, 1).toLocaleDateString("en-CA", { month: "short", year: "numeric" });
+}
+
+/* ---------- colours ---------- */
+const hexToRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+function mix(a, b, t) {
+  const A = hexToRgb(a), B = hexToRgb(b);
+  return "rgb(" + A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(",") + ")";
+}
+function colorFor(p) {
+  const th = state.threshold;
+  return p < th ? mix("#15803d", "#facc15", p / th) : mix("#facc15", "#ef2d2d", (p - th) / (1 - th));
+}
+function updateLegend() {
+  const th = state.threshold * 100;
+  $("grad").style.background = `linear-gradient(to right, #15803d 0%, #facc15 ${th}%, #ef2d2d 100%)`;
+  $("gradTick").style.left = th + "%";
+  $("cutText").textContent = "Cutoff " + pct(state.threshold);
+}
+
+/* ---------- API ---------- */
+// Calls the API and turns every kind of failure into a message that says what to do.
+async function api(path, options) {
+  let response;
+  try {
+    response = await fetch(path, options);
+  } catch (e) {
+    await sleep(300); // one retry, in case the server was busy
+    try { response = await fetch(path, options); }
+    catch (e2) { throw new Error("Cannot reach the API. Make sure python src/app.py is running, then reload this page."); }
+  }
+  const text = await response.text();
+  let body = null;
+  try { body = text ? JSON.parse(text) : null; } catch (e) { /* not JSON */ }
+  if (body === null) {
+    const server = response.headers.get("Server") || "";
+    if (/AirTunes/i.test(server)) {
+      throw new Error("Nothing is answering from the API. This address is being answered by macOS AirPlay Receiver, which means python src/app.py is not running. Start it again and reload this page.");
+    }
+    throw new Error("The server sent an unexpected reply (HTTP " + response.status + "). Is python src/app.py running?");
+  }
+  if (!response.ok) throw new Error(body.error || "Request failed (HTTP " + response.status + ")");
+  return body;
+}
+
+async function predict(neighbourhood, month) {
+  const key = neighbourhood + "|" + month;
+  if (predictCache.has(key)) return predictCache.get(key);
+  const body = await api("/predict", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ neighbourhood, forecast_month: month })
+  });
+  state.threshold = body.threshold;
+  predictCache.set(key, body);
+  return body;
+}
+
+async function scoreMonth(month, token, onProgress) {
+  if (monthCache.has(month)) return monthCache.get(month);
+  const out = new Map();
+  let next = 0, done = 0;
+  async function worker() {
+    while (next < state.hoods.length) {
+      const name = state.hoods[next++];
+      try { out.set(name, await predict(name, month)); } catch (e) { out.error = out.error || e.message; }
+      onProgress(++done / state.hoods.length);
+      if (token !== state.token) return;
+    }
+  }
+  await Promise.all(Array.from({ length: 16 }, worker));
+  if (out.size === state.hoods.length) monthCache.set(month, out);
+  return out;
+}
+
+/* ---------- map ---------- */
+function buildMap() {
+  const svg = $("map");
+  svg.setAttribute("viewBox", `0 0 ${MAP.width} ${MAP.height}`);
+  svg.appendChild(svgEl("path", { d: MAP.outline, class: "outline" }));
+  for (const [name, shape] of Object.entries(MAP.shapes)) {
+    const p = svgEl("path", { d: shape.d, class: "area", fill: "#1b2744", "data-name": name });
+    svg.appendChild(p);
+    paths.set(name, p);
+  }
+  svg.appendChild(svgEl("path", { d: MAP.outline, class: "outline" }));
+  svg.addEventListener("click", e => { const n = e.target.dataset && e.target.dataset.name; if (n) select(n); });
+  svg.addEventListener("pointermove", e => {
+    const n = e.target.dataset && e.target.dataset.name;
+    if (!n) return hideTip();
+    showTip(n, e.clientX, e.clientY);
+  });
+  svg.addEventListener("pointerleave", hideTip);
+}
+
+function showTip(name, x, y) {
+  const r = state.scores.get(name);
+  const tip = $("tip");
+  tip.replaceChildren();
+  tip.appendChild(el("b", "", name));
+  if (r) {
+    tip.appendChild(el("span", "", "Hotspot probability "));
+    tip.appendChild(document.createTextNode(pct(r.hotspot_probability, 1)));
+    tip.appendChild(document.createElement("br"));
+    tip.appendChild(el("span", "", "Thefts the month before: "));
+    tip.appendChild(document.createTextNode(String(r.recent_theft_count)));
+  } else {
+    tip.appendChild(el("span", "", "Loading..."));
+  }
+  tip.style.display = "block";
+  const w = tip.offsetWidth;
+  tip.style.left = Math.min(x + 14, window.innerWidth - w - 10) + "px";
+  tip.style.top = (y + 16) + "px";
+}
+function hideTip() { $("tip").style.display = "none"; }
+
+function renderMap() {
+  for (const [name, p] of paths) {
+    const r = state.scores.get(name);
+    p.setAttribute("fill", r ? colorFor(r.hotspot_probability) : "#1b2744");
+  }
+}
+
+function renderHeader() {
+  const last = state.months[state.months.length - 1];
+  $("mapMonth").textContent = monthLabel(state.month);
+  const badge = $("mapBadge");
+  const live = state.month === last;
+  badge.className = "b " + (live ? "live" : "past");
+  badge.textContent = live ? "LIVE FORECAST" : "OUTCOME KNOWN";
+  $("kType").textContent = live ? "Live" : "Historical";
+  $("kTypeS").textContent = live ? "no outcome yet" : "outcome already happened";
+  $("sliderLabel").textContent = "Time slider: " + monthLabel(state.month);
+}
+
+function ranked() {
+  return [...state.scores.values()].sort((a, b) =>
+    b.hotspot_probability - a.hotspot_probability || b.recent_theft_count - a.recent_theft_count);
+}
+
+function renderKpis() {
+  const list = ranked();
+  if (!list.length) return;
+  const hot = list.filter(r => r.predicted_hotspot).length;
+  const avg = list.reduce((s, r) => s + r.hotspot_probability, 0) / list.length;
+  $("kHot").textContent = String(hot);
+  $("kHotS").textContent = "of " + list.length + " neighbourhoods";
+  $("kTop").textContent = pct(list[0].hotspot_probability);
+  $("kTopS").textContent = list[0].neighbourhood;
+  $("kAvg").textContent = pct(avg);
+}
+
+function renderRanking() {
+  const list = ranked().slice(0, 10);
+  const ul = $("rank");
+  ul.replaceChildren();
+  $("rankCap").textContent = "Top 10 for " + monthLabel(state.month) + ". Click a row to open it.";
+  list.forEach((r, i) => {
+    const li = el("li", r.neighbourhood === state.selected ? "sel" : "");
+    li.dataset.name = r.neighbourhood;
+    li.appendChild(el("span", "n", String(i + 1)));
+    const mid = el("div");
+    mid.appendChild(el("div", "nm", r.neighbourhood));
+    const bar = el("div", "bar"), fill = el("div");
+    fill.style.width = (r.hotspot_probability * 100) + "%";
+    fill.style.background = colorFor(r.hotspot_probability);
+    bar.appendChild(fill); mid.appendChild(bar);
+    li.appendChild(mid);
+    li.appendChild(el("span", "p", pct(r.hotspot_probability)));
+    li.addEventListener("click", () => select(r.neighbourhood));
+    li.addEventListener("mouseenter", () => { const p = paths.get(r.neighbourhood); if (p) p.classList.add("hl"); });
+    li.addEventListener("mouseleave", () => { const p = paths.get(r.neighbourhood); if (p) p.classList.remove("hl"); });
+    ul.appendChild(li);
+  });
+}
+
+/* ---------- detail card ---------- */
+function gauge(prob, threshold) {
+  const length = Math.PI * 90;
+  const root = svgEl("svg", { viewBox: "0 0 200 125", class: "gauge", role: "img", "aria-label": "Hotspot probability " + pct(prob, 1) });
+  const arc = "M 10 100 A 90 90 0 0 1 190 100";
+  root.appendChild(svgEl("path", { d: arc, fill: "none", stroke: "#1b2744", "stroke-width": 16, "stroke-linecap": "round" }));
+  root.appendChild(svgEl("path", { d: arc, fill: "none", "stroke-width": 16, "stroke-linecap": "round", stroke: colorFor(prob),
+    "stroke-dasharray": (Math.max(prob, 0.004) * length) + " " + length }));
+  const a = Math.PI * (1 - threshold);
+  const x = r => 100 + r * Math.cos(a), y = r => 100 - r * Math.sin(a);
+  root.appendChild(svgEl("line", { x1: x(78), y1: y(78), x2: x(104), y2: y(104), stroke: "#e6eefb", "stroke-width": 2.5 }));
+  root.appendChild(svgEl("text", { x: x(115), y: y(115) + 3, "text-anchor": "middle", "font-size": 9, fill: "#8da2c4" }, "cutoff"));
+  root.appendChild(svgEl("text", { x: 100, y: 92, "text-anchor": "middle", "font-size": 32, "font-weight": 800, fill: "#e6eefb" }, pct(prob, 1)));
+  root.appendChild(svgEl("text", { x: 100, y: 112, "text-anchor": "middle", "font-size": 11, fill: "#8da2c4" }, "hotspot probability"));
+  return root;
+}
+
+function trendChart(points, threshold, selectedMonth) {
+  const W = 520, H = 170, left = 34, right = 6, top = 10, bottom = 32;
+  const plotW = W - left - right, plotH = H - top - bottom;
+  const root = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": "Hotspot probability for the last 12 months" });
+  [0, 0.5, 1].forEach(v => {
+    const y = top + plotH * (1 - v);
+    root.appendChild(svgEl("line", { x1: left, x2: W - right, y1: y, y2: y, stroke: "#1e2b49" }));
+    root.appendChild(svgEl("text", { x: left - 6, y: y + 3, "text-anchor": "end", "font-size": 9, fill: "#8da2c4" }, pct(v)));
+  });
+  const slot = plotW / points.length, barW = Math.min(slot * 0.62, 28);
+  points.forEach((pt, i) => {
+    const cx = left + slot * i + slot / 2;
+    const h = Math.max(pt.probability * plotH, 1.5);
+    const sel = pt.month === selectedMonth;
+    const bar = svgEl("rect", { x: cx - barW / 2, y: top + plotH - h, width: barW, height: h, rx: 3,
+      fill: colorFor(pt.probability), opacity: sel ? 1 : 0.6, stroke: sel ? "#e6eefb" : "none", "stroke-width": 1.5 });
+    bar.appendChild(svgEl("title", {}, monthLabel(pt.month) + ": " + pct(pt.probability, 1)));
+    root.appendChild(bar);
+    root.appendChild(svgEl("text", { x: cx, y: H - 15, "text-anchor": "middle", "font-size": 8.5, fill: "#8da2c4" }, monthLabel(pt.month).split(" ")[0]));
+    if (i === 0 || pt.month.endsWith("-01") || i === points.length - 1) {
+      root.appendChild(svgEl("text", { x: cx, y: H - 4, "text-anchor": "middle", "font-size": 8.5, fill: "#5f7497" }, pt.month.slice(0, 4)));
+    }
+  });
+  const ty = top + plotH * (1 - threshold);
+  root.appendChild(svgEl("line", { x1: left, x2: W - right, y1: ty, y2: ty, stroke: "#e6eefb", "stroke-dasharray": "5 4", opacity: .7 }));
+  return root;
+}
+
+async function renderDetail() {
+  const name = state.selected;
+  if (!name) return;
+  const token = ++state.detailToken;
+  let r = state.scores.get(name);
+  try { if (!r) r = await predict(name, state.month); }
+  catch (err) { $("detail").replaceChildren(el("div", "err", err.message)); return; }
+  if (token !== state.detailToken) return;
+
+  const hot = r.predicted_hotspot;
+  const box = document.createDocumentFragment();
+  const head = el("div", "head");
+  const title = el("div");
+  title.appendChild(el("div", "where", r.neighbourhood));
+  title.appendChild(el("div", "when", "Forecast for " + monthLabel(state.month)));
+  head.appendChild(title);
+  head.appendChild(el("span", "verdict " + (hot ? "hot" : "cool"), hot ? "Predicted hotspot" : "Not a predicted hotspot"));
+  box.appendChild(head);
+  box.appendChild(el("p", "headline",
+    r.neighbourhood + (hot ? " is predicted to be a hotspot in " : " is not predicted to be a hotspot in ") + monthLabel(state.month) +
+    ": the model gives it a " + pct(r.hotspot_probability, 1) + " probability, against a " + pct(r.threshold) + " cutoff."));
+
+  const row = el("div", "gaugebox");
+  row.appendChild(gauge(r.hotspot_probability, r.threshold));
+  const facts = el("div", "facts");
+  const rank = ranked().findIndex(x => x.neighbourhood === name) + 1;
+  [["Rank this month", rank ? "#" + rank + " of " + state.scores.size : "-"],
+   ["Decision cutoff", pct(r.threshold)],
+   ["Thefts the month before", String(r.recent_theft_count)]].forEach(([k, v]) => {
+    const f = el("div", "fact"); f.appendChild(el("span", "", k)); f.appendChild(el("strong", "", v)); facts.appendChild(f);
+  });
+  row.appendChild(facts);
+  box.appendChild(row);
+  box.appendChild(el("p", "explain", r.explanation));
+  box.appendChild(el("h3", "", "Last 12 months"));
+  const trend = el("div"); trend.id = "trend";
+  box.appendChild(trend);
+  $("detail").replaceChildren(box);
+
+  const index = state.months.indexOf(state.month);
+  const slice = state.months.slice(Math.max(0, index - 11), index + 1);
+  try {
+    const results = await Promise.all(slice.map(m => predict(name, m)));
+    if (token !== state.detailToken) return;
+    trend.replaceChildren(trendChart(results.map((x, i) => ({ month: slice[i], probability: x.hotspot_probability })), r.threshold, state.month));
+  } catch (err) {
+    trend.replaceChildren(el("div", "when", "Trend unavailable: " + err.message));
+  }
+}
+
+/* ---------- actions ---------- */
+function select(name) {
+  if (!paths.has(name) && !state.hoods.includes(name)) return;
+  state.selected = name;
+  $("neighbourhood").value = name;
+  for (const [n, p] of paths) p.classList.toggle("sel", n === name);
+  const p = paths.get(name);
+  if (p) p.parentNode.insertBefore(p, p.parentNode.lastChild); // draw the selected area on top
+  document.querySelectorAll("#rank li").forEach(li => li.classList.toggle("sel", li.dataset.name === name));
+  history.replaceState(null, "", "?hood=" + encodeURIComponent(name) + "&month=" + state.month);
+  $("hoodMsg").replaceChildren();
+  return renderDetail();
+}
+
+// Accept an exact name, or a name typed in any case, or a piece of one if only one neighbourhood matches.
+function resolveName(text) {
+  const t = text.trim().toLowerCase();
+  const exact = state.hoods.find(n => n.toLowerCase() === t);
+  if (exact) return { name: exact };
+  const matches = state.hoods.filter(n => n.toLowerCase().includes(t));
+  if (matches.length === 1) return { name: matches[0] };
+  return { matches };
+}
+
+function fieldMessage(text, choices) {
+  const box = $("hoodMsg");
+  box.replaceChildren(document.createTextNode(text));
+  (choices || []).slice(0, 6).forEach(name => {
+    box.appendChild(document.createElement("br"));
+    const b = el("button", "", name);
+    b.type = "button";
+    b.addEventListener("click", () => select(name));
+    box.appendChild(b);
+  });
+}
+
+async function onPredict() {
+  const text = $("neighbourhood").value;
+  if (!text.trim()) {
+    fieldMessage("Type a neighbourhood name first, or click an area on the map.");
+    $("neighbourhood").focus();
+    return;
+  }
+  const found = resolveName(text);
+  if (!found.name) {
+    fieldMessage(found.matches.length ? "Which one do you mean?" : "No neighbourhood matches that. Try part of the name, like Annex.", found.matches);
+    return;
+  }
+  const button = $("predict");
+  button.disabled = true;
+  button.textContent = "Predicting...";
+  try {
+    await select(found.name);
+    const card = $("detail");
+    card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    card.classList.remove("flash");
+    void card.offsetWidth;            // restart the highlight animation
+    card.classList.add("flash");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Predict";
+  }
+}
+
+async function setMonth(month) {
+  const token = ++state.token;
+  state.month = month;
+  $("month").value = month;
+  $("slider").value = state.months.indexOf(month);
+  renderHeader();
+  const box = $("loading");
+  box.style.display = "block";
+  const scores = await scoreMonth(month, token, f => { box.textContent = "Scoring neighbourhoods " + Math.round(f * 100) + "%"; });
+  if (token !== state.token) return false;
+  if (scores.size < state.hoods.length) {
+    // Some requests failed. Say so instead of showing a half-empty map.
+    setPlaying(false);
+    box.style.display = "block";
+    box.style.color = "#fcd34d";
+    box.textContent = scores.error || "Some neighbourhoods could not be loaded.";
+    box.style.maxWidth = "70%";
+    box.style.borderRadius = "10px";
+  } else {
+    box.style.display = "none";
+    box.style.color = "";
+  }
+  state.scores = scores;
+  updateLegend();
+  renderMap();
+  // Fade between months, but not on the very first paint.
+  requestAnimationFrame(() => requestAnimationFrame(() => $("map").classList.add("anim")));
+  renderKpis();
+  renderRanking();
+  if (state.selected) {
+    document.querySelectorAll("#rank li").forEach(li => li.classList.toggle("sel", li.dataset.name === state.selected));
+    renderDetail();
+  }
+  if (state.selected) history.replaceState(null, "", "?hood=" + encodeURIComponent(state.selected) + "&month=" + month);
+  return true;
+}
+
+function setPlaying(on) {
+  state.playing = on;
+  $("play").innerHTML = on ? "&#10074;&#10074; Pause" : "&#9654; Play";
+}
+async function play() {
+  if (state.playing) return setPlaying(false);
+  setPlaying(true);
+  let i = state.months.indexOf(state.month);
+  if (i >= state.months.length - 1) i = Math.max(0, state.months.length - 36); // start again, three years back
+  while (state.playing) {
+    const ok = await setMonth(state.months[i]);
+    if (!ok) return;            // the user picked another month
+    if (i >= state.months.length - 1) break;
+    await sleep(650);
+    i++;
+  }
+  setPlaying(false);
+}
+
+async function init() {
+  try {
+    const [h, m] = await Promise.all([api("/neighbourhoods"), api("/months")]);
+    state.hoods = h.neighbourhoods;
+    state.months = m.months;
+  } catch (err) {
+    $("detail").replaceChildren(el("div", "err", err.message));
+    return;
+  }
+  if (!MAP) { $("detail").replaceChildren(el("div", "err", "Map data missing. Run python src/make_map_data.py")); return; }
+  buildMap();
+  state.hoods.forEach(n => { const o = document.createElement("option"); o.value = n; $("hoods").appendChild(o); });
+  [...state.months].reverse().forEach((value, i) => {
+    const o = document.createElement("option");
+    o.value = value;
+    o.textContent = monthLabel(value) + (i === 0 ? " (live forecast)" : "");
+    $("month").appendChild(o);
+  });
+  $("slider").max = state.months.length - 1;
+  $("play").disabled = false;
+  $("predict").disabled = false;
+
+  $("month").addEventListener("change", e => { setPlaying(false); setMonth(e.target.value); });
+  let timer;
+  $("slider").addEventListener("input", e => {
+    setPlaying(false);
+    const m = state.months[+e.target.value];
+    $("sliderLabel").textContent = "Time slider: " + monthLabel(m);
+    clearTimeout(timer);
+    timer = setTimeout(() => setMonth(m), 160);
+  });
+  $("play").addEventListener("click", play);
+  $("neighbourhood").addEventListener("change", e => { if (state.hoods.includes(e.target.value)) select(e.target.value); });
+  $("predict").addEventListener("click", onPredict);
+  $("neighbourhood").addEventListener("keydown", e => { if (e.key === "Enter") onPredict(); });
+  $("neighbourhood").addEventListener("input", () => $("hoodMsg").replaceChildren());
+
+  const params = new URLSearchParams(location.search);
+  const month = state.months.includes(params.get("month")) ? params.get("month") : state.months[state.months.length - 1];
+  await setMonth(month);
+  if (state.hoods.includes(params.get("hood"))) select(params.get("hood"));
+}
+init();
+</script>
+</body>
+</html>

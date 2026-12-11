@@ -69,10 +69,11 @@ A Postman collection with all four endpoints and two error cases is in `postman/
 data/         raw file (auto_theft.csv), cleaned data, neighbourhood-by-month panel,
               train / validation / test splits, features_lookup.csv, 16 exploration charts
 src/          scripts, the Flask API (app.py) and the data exploration notebook
-models/       hotspot_model.joblib (trained pipeline), hotspot_model.json (features, threshold)
+models/       hotspot_model.pkl (trained pipeline, saved with pickle), hotspot_model.json (features, threshold)
 results/      feature selection and model evaluation results
 figures/      confusion matrix, ROC curves, architecture diagram, API test screenshots
 postman/      Postman collection
+frontend/     index.html, the dashboard served at / (map, time slider, neighbourhood detail)
 ```
 
 ## Reproducing the pipeline
@@ -85,6 +86,11 @@ Run from the project root, in this order:
 | 2 | `python src/build_features.py` | Builds the 18 features and the time-ordered train / validation / test files |
 | 3 | `python src/select_features.py` | Compares feature selection methods and feature sets (`results/`) |
 | 4 | `python src/evaluate_models.py` | Trains and tunes the models, scores the test set, saves the deployed model |
+| 5 | `python src/tune_and_balance.py` | Grid search for the best settings and a comparison of class balancing strategies (`results/tuning_results.csv`, `results/balancing_results.csv`). Uses train and validation only and does not change the deployed model |
+
+Set `FLASK_DEBUG=1` before `python src/app.py` to run the API in Flask debug mode.
+
+The map in `frontend/index.html` is already built in. `python src/make_map_data.py` regenerates it from the raw theft coordinates. The areas are approximate (the part of the city closest to the middle of each neighbourhood's thefts), not the official boundaries.
 
 The data exploration (data dictionary, missing data, statistics, charts) is in `src/AutoTheft_DataExploration_Group4.ipynb`.
 

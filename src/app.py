@@ -1,5 +1,6 @@
 from pathlib import Path
 import json
+import os
 import pickle
 
 import pandas as pd
@@ -105,4 +106,5 @@ def get_months():
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    # Set FLASK_DEBUG=1 to turn on the reloader and debugger while developing.
+    app.run(debug=os.environ.get("FLASK_DEBUG") == "1")
